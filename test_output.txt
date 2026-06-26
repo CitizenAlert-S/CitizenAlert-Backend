@@ -1,0 +1,237 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.7, pytest-9.0.3, pluggy-1.6.0 -- /home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back
+plugins: anyio-4.13.0, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 1 item
+
+tests/test_reports.py::test_create_and_read_report FAILED                [100%]
+
+=================================== FAILURES ===================================
+_________________________ test_create_and_read_report __________________________
+
+client = <httpx.AsyncClient object at 0x74180a6b1c70>
+
+    @pytest.mark.asyncio
+    async def test_create_and_read_report(client: AsyncClient):
+        # Register & Login owner
+        await client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Reporter",
+                "email": "reporter@citizen.org",
+                "password": "securepassword123"
+            }
+        )
+        login_resp = await client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "reporter@citizen.org",
+                "password": "securepassword123"
+            }
+        )
+        token = login_resp.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+    
+        # Create report using Form payload (mimicking multipart form)
+        response = await client.post(
+            "/api/v1/reports",
+            data={
+                "title": "Nid-de-poule dangereux",
+                "description": "Un grand nid-de-poule se trouve au milieu de la chaussée principale.",
+                "category": "Route dégradée",
+                "latitude": 5.345,
+                "longitude": -4.012,
+                "address": "Avenue 15, Abidjan"
+            },
+            headers=headers
+        )
+        assert response.status_code == 201
+        report_data = response.json()
+        assert report_data["title"] == "Nid-de-poule dangereux"
+        assert report_data["category"] == "Route dégradée"
+        assert report_data["latitude"] == 5.345
+        assert report_data["longitude"] == -4.012
+        report_id = report_data["id"]
+    
+        # Read reports list
+        list_resp = await client.get("/api/v1/reports", headers=headers)
+        assert list_resp.status_code == 200
+        reports = list_resp.json()
+        assert len(reports) >= 1
+        assert reports[0]["id"] == report_id
+    
+        # Vote (Upvote support)
+        vote_resp = await client.post(f"/api/v1/reports/{report_id}/vote", headers=headers)
+        assert vote_resp.status_code == 200
+        assert vote_resp.json()["action"] == "added"
+    
+        # Detail check
+        detail_resp = await client.get(f"/api/v1/reports/{report_id}", headers=headers)
+        assert detail_resp.status_code == 200
+        detail = detail_resp.json()
+>       assert detail["vote_count"] == 1
+E       assert 0 == 1
+
+tests/test_reports.py:62: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  celery_tasks:tasks.py:76 Report 1 not found in background processor
+ERROR    celery.app.trace:trace.py:309 Task app.tasks.tasks.send_notification_task[1a3a8703-72ef-4d7a-bd45-445573c87004] raised unexpected: OperationalError('(sqlite3.OperationalError) database is locked')
+Traceback (most recent call last):
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1969, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/dialects/sqlite/aiosqlite.py", line 183, in execute
+    self._adapt_connection._handle_exception(error)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/dialects/sqlite/aiosqlite.py", line 343, in _handle_exception
+    raise error
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/dialects/sqlite/aiosqlite.py", line 165, in execute
+    self.await_(_cursor.execute(operation, parameters))
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py", line 132, in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py", line 196, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/cursor.py", line 40, in execute
+    await self._execute(self._cursor.execute, sql, parameters)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/cursor.py", line 32, in _execute
+    return await self._conn._execute(fn, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/core.py", line 160, in _execute
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/core.py", line 63, in _connection_worker_thread
+    result = function()
+             ^^^^^^^^^^
+sqlite3.OperationalError: database is locked
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/celery/app/trace.py", line 585, in trace_task
+    R = retval = fun(*args, **kwargs)
+                 ^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/tasks/tasks.py", line 52, in send_notification_task
+    run_async(_save())
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/tasks/tasks.py", line 31, in run_async
+    raise exception[0]
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/tasks/tasks.py", line 19, in _target
+    res = new_loop.run_until_complete(coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/anaconda3/lib/python3.12/asyncio/base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/tasks/tasks.py", line 49, in _save
+    await session.commit()
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 999, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py", line 203, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2034, in commit
+    trans.commit(_to_root=True)
+  File "<string>", line 2, in commit
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1315, in commit
+    self._prepare_impl()
+  File "<string>", line 2, in _prepare_impl
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1290, in _prepare_impl
+    self.session.flush()
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4352, in flush
+    self._flush(objects)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4487, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4448, in _flush
+    flush_context.execute()
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 465, in execute
+    rec.execute(self)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 641, in execute
+    util.preloaded.orm_persistence.save_obj(
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 94, in save_obj
+    _emit_insert_statements(
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1234, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1421, in execute
+    return meth(
+           ^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 526, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1643, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1848, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1988, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2365, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1969, in _exec_single_context
+    self.dialect.do_execute(
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/dialects/sqlite/aiosqlite.py", line 183, in execute
+    self._adapt_connection._handle_exception(error)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/dialects/sqlite/aiosqlite.py", line 343, in _handle_exception
+    raise error
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/dialects/sqlite/aiosqlite.py", line 165, in execute
+    self.await_(_cursor.execute(operation, parameters))
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py", line 132, in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py", line 196, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/cursor.py", line 40, in execute
+    await self._execute(self._cursor.execute, sql, parameters)
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/cursor.py", line 32, in _execute
+    return await self._conn._execute(fn, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/core.py", line 160, in _execute
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/venv/lib/python3.12/site-packages/aiosqlite/core.py", line 63, in _connection_worker_thread
+    result = function()
+             ^^^^^^^^^^
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) database is locked
+[SQL: INSERT INTO notifications (user_id, title, message, read, created_at) VALUES (?, ?, ?, ?, ?)]
+[parameters: (1, '✅ Signalement Enregistré', "Votre signalement 'Nid-de-poule dangereux' a été créé avec succès et est en attente de traitement.", 0, '2026-06-02 04:56:48.386429')]
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+=============================== warnings summary ===============================
+app/schemas/user.py:15
+  /home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/schemas/user.py:15: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    class UserResponse(UserBase):
+
+app/schemas/report.py:5
+  /home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/schemas/report.py:5: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    class ReportImageResponse(BaseModel):
+
+app/schemas/report.py:40
+  /home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/schemas/report.py:40: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    class ReportResponse(BaseModel):
+
+app/schemas/comment.py:11
+  /home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/schemas/comment.py:11: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    class CommentResponse(CommentBase):
+
+app/schemas/notification.py:4
+  /home/samuelsean/Downloads/CitizenAlert/CitizenAlert-Back/app/schemas/notification.py:4: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.13/migration/
+    class NotificationResponse(BaseModel):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_reports.py::test_create_and_read_report - assert 0 == 1
+======================== 1 failed, 5 warnings in 14.56s ========================
