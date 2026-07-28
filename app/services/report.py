@@ -1,4 +1,5 @@
 from typing import Sequence
+from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import NotFoundException, ForbiddenException
 from app.repositories.report import ReportRepository
@@ -11,12 +12,18 @@ from app.models import Report, User, Comment
 from app.tasks.tasks import process_report_ai_task, send_notification_task
 
 class ReportService:
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: AsyncSession, background_tasks: BackgroundTasks | None = None):
         self.db = db
+        self.background_tasks = background_tasks
         self.report_repo = ReportRepository(db)
         self.vote_repo = VoteRepository(db)
         self.comment_repo = CommentRepository(db)
         self.notification_repo = NotificationRepository(db)
+
+    def _schedule(self, func, *args) -> None:
+        """Schedule a fire-and-forget background job if a BackgroundTasks instance is available."""
+        if self.background_tasks is not None:
+            self.background_tasks.add_task(func, *args)
 
     async def create_report(self, report_in: ReportCreate, user_id: int, image_urls: list[str] = None) -> Report:
         # Create core report
@@ -28,11 +35,11 @@ class ReportService:
                 await self.report_repo.add_image(report.id, url)
         
         # Trigger async AI processing task (Category check & Duplicate check)
-        process_report_ai_task.delay(report.id)
-        
-        # Notify admins about new report
-        # We fetch report details to show nicely
-        send_notification_task.delay(
+        self._schedule(process_report_ai_task, report.id)
+
+        # Notify the author that their report was registered
+        self._schedule(
+            send_notification_task,
             user_id,
             "✅ Signalement Enregistré",
             f"Votre signalement '{report.title}' a été créé avec succès et est en attente de traitement."
@@ -112,7 +119,8 @@ class ReportService:
         
         # Notify user on status update
         if report_in.status and old_status != report_in.status:
-            send_notification_task.delay(
+            self._schedule(
+                send_notification_task,
                 report.created_by,
                 "🔔 Statut mis à jour",
                 f"Le statut de votre signalement '{report.title}' est passé de '{old_status}' à '{report_in.status}'."
@@ -147,7 +155,8 @@ class ReportService:
             action = "added"
             # Notify report owner
             if report.created_by != user_id:
-                send_notification_task.delay(
+                self._schedule(
+                    send_notification_task,
                     report.created_by,
                     "❤️ Nouveau soutien !",
                     f"Un citoyen a soutenu votre signalement '{report.title}'."
@@ -164,7 +173,8 @@ class ReportService:
         
         # Notify report owner of new comment
         if report.created_by != user_id:
-            send_notification_task.delay(
+            self._schedule(
+                send_notification_task,
                 report.created_by,
                 "💬 Nouveau commentaire",
                 f"Un citoyen a commenté votre signalement '{report.title}'."

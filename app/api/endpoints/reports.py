@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status, Form, File, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, status, Form, File, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api import deps
 from app.db.session import get_db
@@ -29,6 +29,7 @@ async def list_reports(
 
 @router.post("", response_model=ReportResponse, status_code=201)
 async def create_report(
+    background_tasks: BackgroundTasks,
     title: str = Form(...),
     description: str = Form(...),
     category: str = Form(...),
@@ -42,7 +43,7 @@ async def create_report(
     """
     Create a new report with multi-image upload support.
     """
-    report_service = ReportService(db)
+    report_service = ReportService(db, background_tasks)
     
     # Save uploaded files
     image_urls = []
@@ -84,13 +85,14 @@ async def get_report(
 async def update_report(
     id: int,
     report_in: ReportUpdate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user)
 ):
     """
     Update a report. Citizens can edit their own drafts; Staff (Moderators/Admins) can update status.
     """
-    report_service = ReportService(db)
+    report_service = ReportService(db, background_tasks)
     updated = await report_service.update_report(id, report_in, current_user)
     return await report_service.get_report_details(updated.id, current_user.id)
 
@@ -110,13 +112,14 @@ async def delete_report(
 @router.post("/{id}/vote")
 async def toggle_vote(
     id: int,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user)
 ):
     """
     Toggle upvote/support for a report.
     """
-    report_service = ReportService(db)
+    report_service = ReportService(db, background_tasks)
     return await report_service.toggle_vote(id, current_user.id)
 
 @router.get("/{id}/comments", response_model=list[CommentResponse])
@@ -134,11 +137,12 @@ async def get_comments(
 async def add_comment(
     id: int,
     comment_in: CommentCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(deps.get_current_user)
 ):
     """
     Add a comment to a report.
     """
-    report_service = ReportService(db)
+    report_service = ReportService(db, background_tasks)
     return await report_service.add_comment(id, current_user.id, comment_in)

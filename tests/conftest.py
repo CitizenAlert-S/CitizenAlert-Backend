@@ -87,9 +87,14 @@ async def client(db_session) -> AsyncGenerator[AsyncClient, None]:
         
     app.dependency_overrides.clear()
 
-# Autouse mock for Celery tasks to prevent database locking
+# Autouse mock for background tasks to prevent them from opening their own
+# engine/session (which would clash with the test database). We patch the
+# references imported into the service module so scheduled jobs become no-ops.
 @pytest.fixture(autouse=True)
-def mock_celery_tasks():
-    with patch("app.tasks.tasks.process_report_ai_task.delay") as mock_ai, \
-         patch("app.tasks.tasks.send_notification_task.delay") as mock_notif:
+def mock_background_tasks():
+    def _noop(*args, **kwargs):
+        return None
+
+    with patch("app.services.report.process_report_ai_task", side_effect=_noop) as mock_ai, \
+         patch("app.services.report.send_notification_task", side_effect=_noop) as mock_notif:
         yield mock_ai, mock_notif

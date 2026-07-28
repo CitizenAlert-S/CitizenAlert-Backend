@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:16-alpine
@@ -19,18 +17,6 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    container_name: citizenalert_redis
-    restart: always
-    ports:
-      - "6380:6379"
-    healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   api:
     build: .
     container_name: citizenalert_api
@@ -42,32 +28,8 @@ services:
       - uploads_data:/app/uploads
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/citizenalert
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
     depends_on:
       db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  celery_worker:
-    build: .
-    container_name: citizenalert_worker
-    restart: always
-    command: celery -A app.core.celery_app worker --loglevel=info
-    volumes:
-      - .:/app
-      - uploads_data:/app/uploads
-    environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/citizenalert
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
 volumes:

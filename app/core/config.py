@@ -33,10 +33,7 @@ class Settings(BaseSettings):
         return v
 
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@db:5432/citizenalert"
-    REDIS_URL: str = "redis://redis:6379/0"
-    CELERY_BROKER_URL: str = "redis://redis:6379/0"
-    CELERY_RESULT_BACKEND: str = "redis://redis:6379/0"
-    
+
     FIRST_SUPERUSER_EMAIL: str = "admin@citizenalert.gov"
     FIRST_SUPERUSER_PASSWORD: str = "AdminPassword123"
     
